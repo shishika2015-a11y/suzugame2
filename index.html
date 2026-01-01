@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>反射神経ゲーム 完全版</title>
+<style>
+body { font-family:sans-serif; text-align:center; background:#eef; }
+#box{
+  margin:40px auto; width:320px; height:160px; line-height:160px;
+  font-size:28px; cursor:pointer; user-select:none; background:#ccc;
+}
+.ready{background:#aaa;}
+.go{background:#4caf50;color:#fff;}
+.bad{background:#f44336;color:#fff;}
+button{margin:5px;padding:8px 14px;}
+</style>
+</head>
+
+<body>
+<h1>⚡ 反射神経ゲーム ⚡</h1>
+
+<div>
+  <button onclick="setMode('easy')">😊</button>
+  <button onclick="setMode('normal')">🙂</button>
+  <button onclick="setMode('hard')">😈</button>
+</div>
+<p>難易度：<span id="modeText">ふつう</span></p>
+
+<button onclick="startSingle()">▶ 1回プレイ</button>
+<button onclick="startChallenge()">▶ 連続チャレンジ（5回）</button>
+<button onclick="stopChallenge()">■ やめる</button>
+
+<div id="box" class="ready">クリックで開始</div>
+<p id="result"></p>
+
+<h3>🏅 ランキング（難易度別 TOP5）</h3>
+<ol id="rank"></ol>
+
+<script>
+/* ===== 難易度 ===== */
+const DIFF={
+  easy:{min:3000,max:5000,name:"かんたん"},
+  normal:{min:2000,max:4000,name:"ふつう"},
+  hard:{min:800,max:2000,name:"むずかしい"}
+};
+let mode="normal";
+
+/* ===== 状態 ===== */
+let startTime=0, waiting=false, timer=null;
+let challenge=false, single=false;
+let count=0, records=[];
+
+/* ===== 要素 ===== */
+const box=document.getElementById("box");
+const result=document.getElementById("result");
+const rankEl=document.getElementById("rank");
+const modeText=document.getElementById("modeText");
+
+/* ===== ランキング ===== */
+let ranking=JSON.parse(localStorage.getItem("ranking")) || {
+  easy:[], normal:[], hard:[]
+};
+updateRanking();
+
+/* ===== 操作 ===== */
+function setMode(m){
+  mode=m;
+  modeText.textContent=DIFF[m].name;
+  updateRanking();
+}
+
+function startSingle(){
+  fullReset();
+  single=true;
+  result.textContent="1回プレイ開始";
+}
+
+function startChallenge(){
+  fullReset();
+  challenge=true;
+  records=[]; count=0;
+  result.textContent="連続チャレンジ開始！";
+}
+
+function stopChallenge(){
+  if(!challenge && !single) return;
+  if(!confirm("本当にやめる？")) return;
+  fullReset();
+  result.textContent="⏹ 中断しました";
+}
+
+/* ===== メイン処理 ===== */
+box.onclick=()=>{
+  // フライング
+  if(waiting && startTime===0){
+    clearTimeout(timer);
+    box.className="bad";
+    box.textContent="フライング！";
+    result.textContent="失敗…";
+    fullReset();
+    return;
+  }
+
+  // GO後
+  if(startTime){
+    const r=Date.now()-startTime;
+    startTime=0;
+
+    // 単発
+    if(single){
+      result.textContent=`反応速度：${r} ms`;
+      fullReset();
+      return;
+    }
+
+    // 連続
+    records.push(r);
+    count++;
+    result.textContent=`${count}/5 回目：${r} ms`;
+
+    if(count>=5){
+      const avg=Math.round(records.reduce((a,b)=>a+b,0)/5);
+      ranking[mode].push(avg);
+      ranking[mode].sort((a,b)=>a-b);
+      ranking[mode]=ranking[mode].slice(0,5);
+      localStorage.setItem("ranking",JSON.stringify(ranking));
+      updateRanking();
+      result.textContent=`🎉 完了！平均：${avg} ms`;
+      fullReset();
+      return;
+    }
+    next();
+    return;
+  }
+
+  next();
+};
+
+function next(){
+  clearTimeout(timer);
+  waiting=true;
+  box.className="ready";
+  box.textContent="まて…";
+
+  const d=DIFF[mode];
+  const delay=Math.random()*(d.max-d.min)+d.min;
+
+  timer=setTimeout(()=>{
+    waiting=false;
+    box.className="go";
+    box.textContent="GO!";
+    startTime=Date.now();
+  },delay);
+}
+
+function fullReset(){
+  clearTimeout(timer);
+  waiting=false;
+  startTime=0;
+  challenge=false;
+  single=false;
+  box.className="ready";
+  box.textContent="クリックで開始";
+}
+
+function updateRanking(){
+  const list=ranking[mode];
+  rankEl.innerHTML=list.length
+    ? list.map(r=>`<li>${r} ms</li>`).join("")
+    : "<li>記録なし</li>";
+}
+</script>
+</body>
+</html>
