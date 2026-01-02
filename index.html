@@ -2,17 +2,47 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>反射神経ゲーム 完全版</title>
+
 <style>
-body { font-family:sans-serif; text-align:center; background:#eef; }
-#box{
-  margin:40px auto; width:320px; height:160px; line-height:160px;
-  font-size:28px; cursor:pointer; user-select:none; background:#ccc;
+body{
+  margin:0;
+  font-family:sans-serif;
+  text-align:center;
+  background:#eef;
 }
+
+h1{margin-top:15px}
+
+#box{
+  margin:30px auto;
+  width:90%;
+  max-width:320px;
+  height:160px;
+  line-height:160px;
+  font-size:28px;
+  cursor:pointer;
+  user-select:none;
+  background:#ccc;
+  border-radius:16px;
+  touch-action:manipulation;
+}
+
 .ready{background:#aaa;}
 .go{background:#4caf50;color:#fff;}
 .bad{background:#f44336;color:#fff;}
-button{margin:5px;padding:8px 14px;}
+
+button{
+  margin:6px;
+  padding:10px 18px;
+  font-size:16px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+}
+
+ol{padding-left:20px}
 </style>
 </head>
 
@@ -24,13 +54,15 @@ button{margin:5px;padding:8px 14px;}
   <button onclick="setMode('normal')">🙂</button>
   <button onclick="setMode('hard')">😈</button>
 </div>
+
 <p>難易度：<span id="modeText">ふつう</span></p>
 
 <button onclick="startSingle()">▶ 1回プレイ</button>
 <button onclick="startChallenge()">▶ 連続チャレンジ（5回）</button>
-<button onclick="stopChallenge()">■ やめる</button>
+<button onclick="stopGame()">■ やめる</button>
 
-<div id="box" class="ready">クリックで開始</div>
+<div id="box" class="ready">タップで開始</div>
+
 <p id="result"></p>
 
 <h3>🏅 ランキング（難易度別 TOP5）</h3>
@@ -47,7 +79,7 @@ let mode="normal";
 
 /* ===== 状態 ===== */
 let startTime=0, waiting=false, timer=null;
-let challenge=false, single=false;
+let single=false, challenge=false;
 let count=0, records=[];
 
 /* ===== 要素 ===== */
@@ -62,42 +94,42 @@ let ranking=JSON.parse(localStorage.getItem("ranking")) || {
 };
 updateRanking();
 
-/* ===== 操作 ===== */
+/* ===== モード ===== */
 function setMode(m){
   mode=m;
   modeText.textContent=DIFF[m].name;
   updateRanking();
 }
 
+/* ===== 開始 ===== */
 function startSingle(){
-  fullReset();
+  resetAll();
   single=true;
   result.textContent="1回プレイ開始";
 }
 
 function startChallenge(){
-  fullReset();
+  resetAll();
   challenge=true;
   records=[]; count=0;
   result.textContent="連続チャレンジ開始！";
 }
 
-function stopChallenge(){
-  if(!challenge && !single) return;
-  if(!confirm("本当にやめる？")) return;
-  fullReset();
+function stopGame(){
+  if(!single && !challenge) return;
+  resetAll();
   result.textContent="⏹ 中断しました";
 }
 
-/* ===== メイン処理 ===== */
-box.onclick=()=>{
+/* ===== タップ処理（スマホ＋PC） ===== */
+function tapAction(){
   // フライング
   if(waiting && startTime===0){
     clearTimeout(timer);
     box.className="bad";
     box.textContent="フライング！";
     result.textContent="失敗…";
-    fullReset();
+    resetAll();
     return;
   }
 
@@ -106,14 +138,12 @@ box.onclick=()=>{
     const r=Date.now()-startTime;
     startTime=0;
 
-    // 単発
     if(single){
       result.textContent=`反応速度：${r} ms`;
-      fullReset();
+      resetAll();
       return;
     }
 
-    // 連続
     records.push(r);
     count++;
     result.textContent=`${count}/5 回目：${r} ms`;
@@ -126,7 +156,7 @@ box.onclick=()=>{
       localStorage.setItem("ranking",JSON.stringify(ranking));
       updateRanking();
       result.textContent=`🎉 完了！平均：${avg} ms`;
-      fullReset();
+      resetAll();
       return;
     }
     next();
@@ -134,8 +164,15 @@ box.onclick=()=>{
   }
 
   next();
-};
+}
 
+box.addEventListener("touchstart", e=>{
+  e.preventDefault();
+  tapAction();
+});
+box.addEventListener("click", tapAction);
+
+/* ===== 次のGO ===== */
 function next(){
   clearTimeout(timer);
   waiting=true;
@@ -153,16 +190,18 @@ function next(){
   },delay);
 }
 
-function fullReset(){
+/* ===== リセット ===== */
+function resetAll(){
   clearTimeout(timer);
   waiting=false;
   startTime=0;
-  challenge=false;
   single=false;
+  challenge=false;
   box.className="ready";
-  box.textContent="クリックで開始";
+  box.textContent="タップで開始";
 }
 
+/* ===== ランキング表示 ===== */
 function updateRanking(){
   const list=ranking[mode];
   rankEl.innerHTML=list.length
